@@ -1,0 +1,2477 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="UTF-8">
+    
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ta'lemuddin Cadet Madrasha • U-Pattern 3D Campus</title>
+    <!-- Tailwind CSS for clean architectural HUD UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js & OrbitControls via reliable CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Google Fonts: Inter & Hind Siliguri -->
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', 'Hind Siliguri', sans-serif;
+            background-color: #061812;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        /* Islamic Emerald & Warm Gold Glassmorphism HUD */
+        .glass-panel {
+            background: rgba(6, 28, 22, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(52, 211, 153, 0.22);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+        }
+        /* 3D Floating HTML Annotations */
+        .annotation-pin {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            pointer-events: none;
+            transition: opacity 0.25s ease, transform 0.2s ease;
+            z-index: 5;
+        }
+        .annotation-badge {
+            padding: 6px 12px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+        }
+        .annotation-stem {
+            width: 2px;
+            height: 18px;
+            margin: 0 auto;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.9), rgba(255,255,255,0.1));
+        }
+        .annotation-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin: -4px auto 0;
+            background: #10b981;
+            box-shadow: 0 0 10px #10b981;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Floating 3D Annotations Layer (Hidden on initial load) -->
+    <div id="labels-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+    <!-- Top Header Overlay -->
+    <header class="fixed top-3 left-3 right-3 sm:top-5 sm:left-5 sm:right-5 z-20 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 pointer-events-none">
+        <!-- Title & Campus Zone Badge -->
+        <div class="glass-panel text-white px-4 py-3 rounded-2xl pointer-events-auto max-w-xl">
+            <div class="flex items-center gap-3">
+                <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold text-base">
+                    🕌
+                </span>
+                <div>
+                    <h1 class="text-sm sm:text-base font-bold tracking-tight leading-snug text-emerald-50">
+                        তা'লীমুদ্দীন ক্যাডেট মাদ্রাসা • U-Pattern 3D Campus
+                    </h1>
+                    <p class="text-[11px] sm:text-xs text-emerald-200/80 leading-tight">
+                        TA'LEMUDDIN CADET MADRASHA • কাস্টম মেইন গেট, ৩-তলা ক্যাম্পাস ও ২টি আবাসিক ভবন
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Feature Toggles (Day/Maghrib, Labels) -->
+        <div class="glass-panel text-white p-1.5 rounded-2xl pointer-events-auto flex items-center gap-1.5 self-start lg:self-auto">
+            <!-- Day / Maghrib Toggle -->
+            <button id="btn-theme" onclick="toggleDayMaghrib()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/30 transition active:scale-95">
+                <span id="theme-icon">☀️</span>
+                <span id="theme-text">Day Mode</span>
+            </button>
+
+            <!-- Zone Labels Toggle -->
+            <button id="btn-labels" onclick="toggleLabels()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/25 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/30 transition active:scale-95">
+                <span>🏷️</span>
+                <span id="labels-text">Labels: OFF</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Bottom Camera Presets & Zone Legend -->
+    <footer class="fixed bottom-3 left-3 right-3 sm:bottom-5 sm:left-5 sm:right-5 z-20 flex flex-col items-center gap-2 pointer-events-none">
+        <!-- Quick Camera View Buttons -->
+        <div class="glass-panel p-1.5 rounded-2xl pointer-events-auto flex items-center gap-1.5 max-w-full overflow-x-auto no-scrollbar">
+            <button onclick="setCameraPreset('overview')" id="cam-overview" class="cam-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500 text-slate-950 shadow-md transition whitespace-nowrap active:scale-95">
+                3D Campus Overview
+            </button>
+            <button onclick="setCameraPreset('gate')" id="cam-gate" class="cam-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-amber-200 bg-amber-500/20 border border-amber-400/30 hover:bg-amber-500/30 transition whitespace-nowrap active:scale-95">
+                🕌 Main Gate View
+            </button>
+            <button onclick="setCameraPreset('facade')" id="cam-facade" class="cam-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-100 hover:bg-white/10 transition whitespace-nowrap active:scale-95">
+                Courtyard &amp; Mosque
+            </button>
+            <button onclick="setCameraPreset('top')" id="cam-top" class="cam-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-100 hover:bg-white/10 transition whitespace-nowrap active:scale-95">
+                Top Plan (U-Layout)
+            </button>
+        </div>
+
+        <!-- Campus Zones Summary Pill -->
+        <div class="hidden md:flex items-center gap-3 px-4 py-1.5 rounded-full glass-panel text-[11px] text-emerald-100/90">
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Ta'lemuddin Main Gate</span>
+            <span>•</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Central Masjid &amp; Admin</span>
+            <span>•</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400"></span> U-Wings: Madrasah</span>
+            <span>•</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-400"></span> Front: 2 Modern Homes</span>
+        </div>
+    </footer>
+
+    <script>
+        // ==========================================
+        // 1. GLOBAL STATE & SCENE CONFIGURATION
+        // ==========================================
+        let scene, camera, renderer, controls;
+        let sunLight, hemiLight, fillLight;
+        let maghribPointLights = [];
+        let emissiveMaterials = [];
+        let roofAndDomeGroup, upperStoriesGroup;
+        let isMaghrib = false;
+        let showLabels = false;
+
+        // Fountain Animation State
+        let fountainDroplets = null;
+        let dropletVelocities = [];
+        let dropletAges = [];
+        let fountainRipples = [];
+        let fountainJetStream = null;
+        const fountainClock = new THREE.Clock();
+
+        // Smooth Camera Interpolation
+        let targetCamPos = new THREE.Vector3(48, 32, 60);
+        let targetLookAt = new THREE.Vector3(0, 4, 6);
+        let isTransitioningCamera = false;
+
+        // 3D Floating Zone Annotations (Bangla + English)
+        const annotations = [
+            {
+                id: 'label-gate',
+                title: "Ta'lemuddin Cadet Madrasha Gate",
+                subtitle: "তা'লীমুদ্দীন ক্যাডেট মাদ্রাসা মেইন গেট",
+                position: new THREE.Vector3(0, 12.2, 25),
+                color: 'bg-amber-700/95 text-white border border-amber-300/50'
+            },
+            {
+                id: 'label-central',
+                title: 'Central Masjid, Library & Admin',
+                subtitle: 'কেন্দ্রীয় মসজিদ, গম্বুজ, লাইব্রেরি ও অফিস',
+                position: new THREE.Vector3(0, 16.5, -10.5),
+                color: 'bg-emerald-700/95 text-white border border-emerald-300/40'
+            },
+            {
+                id: 'label-left',
+                title: 'Left Wing: 3-Story Academic Classrooms',
+                subtitle: 'একাডেমিক ভবন ও প্রশস্ত বারান্দা',
+                position: new THREE.Vector3(-15.5, 11.8, 3),
+                color: 'bg-sky-700/95 text-white border border-sky-300/40'
+            },
+            {
+                id: 'label-right',
+                title: 'Right Wing: Cadet Dormitory & Dining',
+                subtitle: 'ছাত্রাবাস (আবাসিক হল) ও ডাইনিং',
+                position: new THREE.Vector3(15.5, 11.8, 3),
+                color: 'bg-teal-700/95 text-white border border-teal-300/40'
+            },
+            {
+                id: 'label-home-left',
+                title: 'Left Residence (2-Story Home)',
+                subtitle: 'আবাসিক ভবন ১ (বাম পাশ)',
+                position: new THREE.Vector3(-15.2, 8.2, 18.8),
+                color: 'bg-indigo-700/95 text-white border border-indigo-300/40'
+            },
+            {
+                id: 'label-home-right',
+                title: 'Right Residence (2-Story Home)',
+                subtitle: 'আবাসিক ভবন ২ (ডান পাশ)',
+                position: new THREE.Vector3(15.2, 8.2, 18.8),
+                color: 'bg-indigo-700/95 text-white border border-indigo-300/40'
+            }
+        ];
+
+        // ==========================================
+        // 2. PROCEDURAL TEXTURES (Grass, Paving, Road, Jali, Gate, Pishtaq)
+        // ==========================================
+        function createCampusGrassTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#3d7037';
+            ctx.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 20000; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? '#4c8645' : '#315e2c';
+                ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 3);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(18, 18);
+            return tex;
+        }
+
+        function createStonePaverTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ede7dc';
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.strokeStyle = '#d4cbb8';
+            ctx.lineWidth = 2;
+            for (let i = 0; i <= 256; i += 64) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, 256);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(256, i);
+                ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(10, 10);
+            return tex;
+        }
+
+        function createMainRoadTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#333a44';
+            ctx.fillRect(0, 0, 512, 256);
+
+            for (let i = 0; i < 8000; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.08)';
+                ctx.fillRect(Math.random() * 512, Math.random() * 256, 2, 2);
+            }
+
+            ctx.fillStyle = '#d1d5db';
+            ctx.fillRect(0, 14, 512, 6);
+            ctx.fillRect(0, 236, 512, 6);
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(40, 123, 170, 10);
+            ctx.fillRect(296, 123, 170, 10);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.ClampToEdgeWrapping;
+            tex.repeat.set(16, 1);
+            tex.anisotropy = 8;
+            return tex;
+        }
+
+        function createIslamicJaliTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#f5efe6';
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.strokeStyle = '#5a7866';
+            ctx.lineWidth = 6;
+            for (let x = 32; x < 256; x += 64) {
+                for (let y = 32; y < 256; y += 64) {
+                    ctx.strokeRect(x - 18, y - 18, 36, 36);
+                    ctx.save();
+                    ctx.translate(x, y);
+                    ctx.rotate(Math.PI / 4);
+                    ctx.strokeRect(-18, -18, 36, 36);
+                    ctx.restore();
+                }
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(4, 2);
+            return tex;
+        }
+
+        function drawRoundedRectPath(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        }
+
+        function createMasjidPishtaqHeaderTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 2048;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#064e3b';
+            ctx.fillRect(0, 0, 2048, 512);
+
+            ctx.strokeStyle = '#d4af37';
+            ctx.lineWidth = 14;
+            ctx.strokeRect(20, 20, 2008, 472);
+
+            ctx.lineWidth = 5;
+            ctx.strokeRect(42, 42, 1964, 428);
+
+            [165, 1883].forEach(cx => {
+                ctx.save();
+                ctx.translate(cx, 256);
+                ctx.strokeStyle = '#f3d06b';
+                ctx.lineWidth = 5;
+                for (let r = 0; r < 2; r++) {
+                    ctx.rotate((r * Math.PI) / 4);
+                    ctx.strokeRect(-62, -62, 124, 124);
+                }
+                ctx.beginPath();
+                ctx.arc(0, 0, 34, 0, Math.PI * 2);
+                ctx.fillStyle = '#0b6e4f';
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            ctx.fillStyle = '#085c44';
+            drawRoundedRectPath(ctx, 290, 54, 1468, 404, 68);
+            ctx.fill();
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = '#e5c158';
+            ctx.stroke();
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            ctx.fillStyle = '#fde68a';
+            ctx.font = 'bold 54px "Traditional Arabic", "Amiri", serif';
+            ctx.fillText('مَسْجِدُ تَعْلِيمِ الدِّينِ الْجَامِعُ الْكَبِيرُ وَالْمَدْرَسَةُ الْكَادِيتِيَّةُ', 1024, 125);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 68px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+            ctx.fillText("তা'লীমুদ্দীন ক্যাডেট মাদ্রাসা ও কেন্দ্রীয় জামে মসজিদ", 1024, 248);
+
+            ctx.fillStyle = '#fcd34d';
+            ctx.font = '700 40px "Times New Roman", Georgia, serif';
+            ctx.fillText("TA'LEMUDDIN CADET MADRASHA & CENTRAL JAME MASJID", 1024, 365);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 8;
+            return tex;
+        }
+
+        function createMasjidSpandrelTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#0b6e4f';
+            ctx.fillRect(0, 0, 1024, 512);
+
+            ctx.strokeStyle = 'rgba(212, 175, 55, 0.32)';
+            ctx.lineWidth = 2.5;
+            for (let x = 48; x < 1000; x += 64) {
+                for (let y = 48; y < 480; y += 64) {
+                    ctx.beginPath();
+                    ctx.arc(x, y, 26, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.save();
+                    ctx.translate(x, y);
+                    ctx.rotate(Math.PI / 4);
+                    ctx.strokeRect(-16, -16, 32, 32);
+                    ctx.restore();
+                }
+            }
+
+            [165, 859].forEach(mx => {
+                ctx.beginPath();
+                ctx.arc(mx, 145, 78, 0, Math.PI * 2);
+                ctx.fillStyle = '#064e3b';
+                ctx.fill();
+                ctx.lineWidth = 7;
+                ctx.strokeStyle = '#d4af37';
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(mx, 145);
+                ctx.strokeStyle = '#fde68a';
+                ctx.lineWidth = 3.5;
+                for (let k = 0; k < 2; k++) {
+                    ctx.rotate((k * Math.PI) / 4);
+                    ctx.strokeRect(-40, -40, 80, 80);
+                }
+                ctx.restore();
+            });
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        function createIslamicCarvedDoorTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#6b2d1c';
+            ctx.fillRect(0, 0, 512, 1024);
+
+            ctx.strokeStyle = '#d4af37';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(24, 24, 464, 976);
+
+            ctx.fillStyle = '#3e180e';
+            ctx.fillRect(250, 20, 12, 984);
+
+            [135, 377].forEach(dx => {
+                [280, 680].forEach(dy => {
+                    ctx.save();
+                    ctx.translate(dx, dy);
+                    ctx.strokeStyle = '#e5c158';
+                    ctx.lineWidth = 4;
+                    ctx.strokeRect(-72, -135, 144, 270);
+                    for (let r = 0; r < 2; r++) {
+                        ctx.rotate((r * Math.PI) / 4);
+                        ctx.strokeRect(-42, -42, 84, 84);
+                    }
+                    ctx.restore();
+                });
+            });
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        function createGateSignboardTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 2048;
+            canvas.height = 560;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#e7dfd1';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            for (let i = 0; i < 6000; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.16)' : 'rgba(120,105,85,0.08)';
+                ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, 3, 3);
+            }
+
+            ctx.strokeStyle = '#9c8f7a';
+            ctx.lineWidth = 10;
+            ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+
+            ctx.strokeStyle = '#b8ac98';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(36, 36, canvas.width - 72, canvas.height - 72);
+
+            ctx.fillStyle = '#d8cebe';
+            ctx.fillRect(46, 46, canvas.width - 92, canvas.height - 92);
+
+            const drawCornerScroll = (cx, cy) => {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.strokeStyle = '#8b7e6a';
+                ctx.lineWidth = 3.5;
+                for (let r = 24; r <= 72; r += 24) {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, r, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(Math.cos(a) * 80, Math.sin(a) * 80);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            };
+            drawCornerScroll(140, 130);
+            drawCornerScroll(140, 430);
+            drawCornerScroll(canvas.width - 140, 130);
+            drawCornerScroll(canvas.width - 140, 430);
+
+            const x1 = 230, x2 = canvas.width - 230, y1 = 58, y2 = canvas.height - 58;
+            const midY = (y1 + y2) / 2;
+            ctx.beginPath();
+            ctx.moveTo(x1 + 80, y1);
+            ctx.lineTo(x2 - 80, y1);
+            ctx.quadraticCurveTo(x2 - 50, y1 + 60, x2, midY - 45);
+            ctx.quadraticCurveTo(x2 + 35, midY, x2, midY + 45);
+            ctx.quadraticCurveTo(x2 - 50, y2 - 60, x2 - 80, y2);
+            ctx.lineTo(x1 + 80, y2);
+            ctx.quadraticCurveTo(x1 + 50, y2 - 60, x1, midY + 45);
+            ctx.quadraticCurveTo(x1 - 35, midY, x1, midY - 45);
+            ctx.quadraticCurveTo(x1 + 50, y1 + 60, x1 + 80, y1);
+            ctx.closePath();
+
+            ctx.fillStyle = '#eee7da';
+            ctx.fill();
+            ctx.lineWidth = 7;
+            ctx.strokeStyle = '#8b7e6a';
+            ctx.stroke();
+
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#557564';
+            ctx.stroke();
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#18181b';
+
+            ctx.font = 'bold 58px "Traditional Arabic", "Amiri", serif';
+            ctx.fillText('تعليم الدين الكاديتية مدرسة', canvas.width / 2, 132);
+
+            ctx.font = '600 42px "Times New Roman", Georgia, serif';
+            ctx.fillText("TA’LEMUDDIN CADET MADRASHA", canvas.width / 2, 212);
+
+            ctx.font = '700 84px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+            ctx.fillText("তা'লীমুদ্দীন ক্যাডেট মাদ্রাসা", canvas.width / 2, 316);
+
+            ctx.font = '600 38px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+            ctx.fillStyle = '#27272a';
+            ctx.fillText("স্থাপিত: ২০২৮ ইং / ১৪৪৯ হিজরি", canvas.width / 2, 412);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 8;
+            return tex;
+        }
+
+        function createGateSpandrelTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#e5ddd0';
+            ctx.fillRect(0, 0, 1024, 512);
+
+            ctx.fillStyle = '#738c7c';
+            ctx.fillRect(0, 0, 1024, 26);
+            ctx.fillRect(0, 486, 1024, 26);
+            ctx.fillRect(0, 0, 26, 512);
+            ctx.fillRect(998, 0, 26, 512);
+
+            ctx.strokeStyle = '#9e927f';
+            ctx.lineWidth = 3;
+            for (let x = 60; x < 980; x += 64) {
+                for (let y = 50; y < 470; y += 64) {
+                    ctx.beginPath();
+                    ctx.arc(x, y, 22, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(x - 22, y);
+                    ctx.lineTo(x + 22, y);
+                    ctx.moveTo(x, y - 22);
+                    ctx.lineTo(x, y + 22);
+                    ctx.stroke();
+                }
+            }
+
+            [175, 849].forEach(mx => {
+                ctx.beginPath();
+                ctx.arc(mx, 145, 74, 0, Math.PI * 2);
+                ctx.fillStyle = '#5a7866';
+                ctx.fill();
+                ctx.lineWidth = 6;
+                ctx.strokeStyle = '#cfc5b4';
+                ctx.stroke();
+
+                ctx.strokeStyle = '#efe9de';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(mx - 36, 155);
+                ctx.quadraticCurveTo(mx, 115, mx + 36, 155);
+                ctx.moveTo(mx - 22, 135);
+                ctx.lineTo(mx - 22, 175);
+                ctx.moveTo(mx + 14, 130);
+                ctx.lineTo(mx + 14, 175);
+                ctx.stroke();
+            });
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        function createGlobeTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#9ca3af';
+            ctx.fillRect(0, 0, 1024, 512);
+
+            ctx.strokeStyle = 'rgba(55, 65, 81, 0.35)';
+            ctx.lineWidth = 2;
+            for (let x = 0; x <= 1024; x += 64) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, 512);
+                ctx.stroke();
+            }
+            for (let y = 0; y <= 512; y += 64) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(1024, y);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = '#c5b49b';
+            ctx.strokeStyle = '#574c3d';
+            ctx.lineWidth = 3;
+
+            const drawContinent = (pts) => {
+                ctx.beginPath();
+                ctx.moveTo(pts[0][0], pts[0][1]);
+                for (let i = 1; i < pts.length; i++) {
+                    ctx.lineTo(pts[i][0], pts[i][1]);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            };
+
+            drawContinent([[470, 175], [545, 170], [585, 215], [570, 290], [535, 375], [505, 370], [490, 285], [455, 245]]);
+            drawContinent([[465, 165], [485, 95], [610, 75], [780, 90], [835, 165], [765, 235], [685, 245], [625, 215], [555, 175]]);
+            drawContinent([[140, 95], [275, 85], [305, 155], [245, 215], [195, 200], [150, 145]]);
+            drawContinent([[255, 245], [315, 265], [335, 330], [295, 415], [270, 405], [250, 310]]);
+            drawContinent([[745, 305], [820, 300], [830, 360], [760, 365]]);
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // ==========================================
+        // 3. INITIALIZE THREE.JS SCENE & CONTROLS
+        // ==========================================
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xcce7f8);
+            scene.fog = new THREE.FogExp2(0xcce7f8, 0.0042);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 450);
+            camera.position.copy(targetCamPos);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.08;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.maxPolarAngle = Math.PI / 2 - 0.03;
+            controls.minDistance = 12;
+            controls.maxDistance = 140;
+            controls.target.copy(targetLookAt);
+
+            controls.addEventListener('start', () => {
+                isTransitioningCamera = false;
+            });
+
+            setupLighting();
+            buildCampusEnvironment();
+            buildUPatternMadrasah();
+            buildFrontModernHomes();
+            buildCourtyardWuduAndTrees();
+            createAnnotationElements();
+
+            window.addEventListener('resize', onWindowResize);
+            animate();
+        }
+
+        // ==========================================
+        // 4. LIGHTING SYSTEM (DAY & MAGHRIB MODES)
+        // ==========================================
+        function setupLighting() {
+            hemiLight = new THREE.HemisphereLight(0xffffff, 0x5c7a52, 0.72);
+            hemiLight.position.set(0, 60, 0);
+            scene.add(hemiLight);
+
+            sunLight = new THREE.DirectionalLight(0xfff6e5, 1.38);
+            sunLight.position.set(36, 54, 42);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 10;
+            sunLight.shadow.camera.far = 160;
+            const d = 52;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            sunLight.shadow.bias = -0.0005;
+            scene.add(sunLight);
+
+            fillLight = new THREE.DirectionalLight(0xd4ecff, 0.35);
+            fillLight.position.set(-35, 25, -30);
+            scene.add(fillLight);
+        }
+
+        // ==========================================
+        // 5. CAMPUS GROUNDS, BOUNDARY WALL & CROSSWISE MAIN ROAD
+        // ==========================================
+        function buildCampusEnvironment() {
+            const grassTex = createCampusGrassTexture();
+            const paverTex = createStonePaverTexture();
+            const mainRoadTex = createMainRoadTexture();
+
+            const ground = new THREE.Mesh(
+                new THREE.PlaneGeometry(240, 240),
+                new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.9 })
+            );
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            const plinth = new THREE.Mesh(
+                new THREE.BoxGeometry(46, 0.45, 42),
+                new THREE.MeshStandardMaterial({ map: paverTex, roughness: 0.65 })
+            );
+            plinth.position.set(0, 0.225, 3.5);
+            plinth.receiveShadow = true;
+            scene.add(plinth);
+
+            const mainRoad = new THREE.Mesh(
+                new THREE.BoxGeometry(240, 0.14, 11.5),
+                new THREE.MeshStandardMaterial({ map: mainRoadTex, roughness: 0.85 })
+            );
+            mainRoad.position.set(0, 0.07, 32.5);
+            mainRoad.receiveShadow = true;
+            scene.add(mainRoad);
+
+            const curbMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.7 });
+            const northCurb = new THREE.Mesh(new THREE.BoxGeometry(240, 0.22, 0.65), curbMat);
+            northCurb.position.set(0, 0.11, 26.5);
+            northCurb.receiveShadow = true;
+            scene.add(northCurb);
+
+            const southCurb = new THREE.Mesh(new THREE.BoxGeometry(240, 0.22, 0.65), curbMat);
+            southCurb.position.set(0, 0.11, 38.5);
+            southCurb.receiveShadow = true;
+            scene.add(southCurb);
+
+            const gateApron = new THREE.Mesh(
+                new THREE.BoxGeometry(10.6, 0.16, 2.2),
+                new THREE.MeshStandardMaterial({ map: paverTex, roughness: 0.65 })
+            );
+            gateApron.position.set(0, 0.08, 25.8);
+            gateApron.receiveShadow = true;
+            scene.add(gateApron);
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0xe7dfd1, roughness: 0.7 });
+            const capMat = new THREE.MeshStandardMaterial({ color: 0x5a7866, roughness: 0.5 });
+
+            function buildWall(w, h, d, x, y, z) {
+                const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+                wall.position.set(x, y, z);
+                wall.castShadow = true;
+                wall.receiveShadow = true;
+                scene.add(wall);
+
+                const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.18, d + 0.2), capMat);
+                cap.position.set(x, y + h / 2 + 0.09, z);
+                scene.add(cap);
+            }
+
+            buildWall(54, 2.5, 0.55, 0, 1.25, -20);
+            buildWall(0.55, 2.5, 45.5, -26.75, 1.25, 2.5);
+            buildWall(0.55, 2.5, 45.5, 26.75, 1.25, 2.5);
+
+            buildWall(20.5, 2.5, 0.55, -16.5, 1.25, 25);
+            buildWall(20.5, 2.5, 0.55, 16.5, 1.25, 25);
+
+            const alcoveWallMat = new THREE.MeshStandardMaterial({ color: 0xf9fafb, roughness: 0.55 });
+            const alcoveTrimMat = new THREE.MeshStandardMaterial({ color: 0x0b6e4f, roughness: 0.45 });
+            [-7.45, 7.45].forEach(ax => {
+                const room = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.75, 3.4), alcoveWallMat);
+                room.position.set(ax, 1.375, 23.0);
+                room.castShadow = true;
+                room.receiveShadow = true;
+                scene.add(room);
+
+                const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.18, 3.56), alcoveTrimMat);
+                roofTrim.position.set(ax, 2.82, 23.0);
+                scene.add(roofTrim);
+            });
+
+            buildCustomMadrasahGate();
+        }
+
+        // ==========================================
+        // 5B. CUSTOM MONUMENTAL GATE ("তা'লীমুদ্দীন ক্যাডেট মাদ্রাসা")
+        // ==========================================
+        function buildCustomMadrasahGate() {
+            const gateGroup = new THREE.Group();
+            gateGroup.position.set(0, 0, 25);
+
+            const creamStone = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.62 });
+            const warmLimestone = new THREE.MeshStandardMaterial({ color: 0xd8cfc0, roughness: 0.65 });
+            const sageGreen = new THREE.MeshStandardMaterial({ color: 0x6f8a7a, roughness: 0.5 });
+            const bronzeMat = new THREE.MeshStandardMaterial({ color: 0x7c5338, roughness: 0.42, metalness: 0.35 });
+            const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a24, roughness: 0.5 });
+            const silverMetal = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.3, metalness: 0.7 });
+            const goldFinial = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.75 });
+
+            const signboardMat = new THREE.MeshStandardMaterial({
+                map: createGateSignboardTexture(),
+                roughness: 0.55
+            });
+            const spandrelMat = new THREE.MeshStandardMaterial({
+                map: createGateSpandrelTexture(),
+                roughness: 0.6
+            });
+            const jaliMat = new THREE.MeshStandardMaterial({
+                map: createIslamicJaliTexture(),
+                roughness: 0.6
+            });
+
+            [-5.2, 5.2].forEach(px => {
+                const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.75, 2.3), warmLimestone);
+                plinth.position.set(px, 0.375, 0);
+                plinth.castShadow = true;
+                plinth.receiveShadow = true;
+                gateGroup.add(plinth);
+
+                const pier = new THREE.Mesh(new THREE.BoxGeometry(2.1, 8.5, 1.9), creamStone);
+                pier.position.set(px, 4.95, 0);
+                pier.castShadow = true;
+                pier.receiveShadow = true;
+                gateGroup.add(pier);
+
+                [-0.96, 0.96].forEach(fz => {
+                    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.95, 7.6, 0.08), jaliMat);
+                    strip.position.set(px, 4.9, fz);
+                    gateGroup.add(strip);
+
+                    const borderFrame = new THREE.Mesh(new THREE.BoxGeometry(1.15, 7.8, 0.05), sageGreen);
+                    borderFrame.position.set(px, 4.9, fz * 0.99);
+                    gateGroup.add(borderFrame);
+                });
+            });
+
+            const archShape = new THREE.Shape();
+            const halfSpan = 4.15;
+            const archTopY = 7.4;
+            const springY = 4.6;
+
+            archShape.moveTo(-halfSpan, springY - 0.8);
+            archShape.lineTo(-halfSpan, archTopY);
+            archShape.lineTo(halfSpan, archTopY);
+            archShape.lineTo(halfSpan, springY - 0.8);
+
+            archShape.lineTo(halfSpan, springY);
+            archShape.quadraticCurveTo(halfSpan * 0.92, 6.45, 0, 6.95);
+            archShape.quadraticCurveTo(-halfSpan * 0.92, 6.45, -halfSpan, springY);
+            archShape.closePath();
+
+            const extrudeSettings = { depth: 1.5, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.06, bevelThickness: 0.06 };
+            const archGeo = new THREE.ExtrudeGeometry(archShape, extrudeSettings);
+            const archMesh = new THREE.Mesh(archGeo, creamStone);
+            archMesh.position.set(0, 0, -0.75);
+            archMesh.castShadow = true;
+            archMesh.receiveShadow = true;
+            gateGroup.add(archMesh);
+
+            const spandrelPlaneGeo = new THREE.PlaneGeometry(8.1, 2.35);
+            const frontSpandrel = new THREE.Mesh(spandrelPlaneGeo, spandrelMat);
+            frontSpandrel.position.set(0, 6.2, 0.83);
+            gateGroup.add(frontSpandrel);
+
+            const backSpandrel = new THREE.Mesh(spandrelPlaneGeo, spandrelMat);
+            backSpandrel.position.set(0, 6.2, -0.83);
+            backSpandrel.rotation.y = Math.PI;
+            gateGroup.add(backSpandrel);
+
+            const curveLeft = new THREE.QuadraticBezierCurve3(
+                new THREE.Vector3(-halfSpan, springY, 0),
+                new THREE.Vector3(-halfSpan * 0.92, 6.45, 0),
+                new THREE.Vector3(0, 6.95, 0)
+            );
+            const curveRight = new THREE.QuadraticBezierCurve3(
+                new THREE.Vector3(halfSpan, springY, 0),
+                new THREE.Vector3(halfSpan * 0.92, 6.45, 0),
+                new THREE.Vector3(0, 6.95, 0)
+            );
+            [-0.82, 0.82].forEach(zOff => {
+                const ribL = new THREE.Mesh(new THREE.TubeGeometry(curveLeft, 24, 0.14, 8, false), warmLimestone);
+                ribL.position.z = zOff;
+                gateGroup.add(ribL);
+
+                const ribR = new THREE.Mesh(new THREE.TubeGeometry(curveRight, 24, 0.14, 8, false), warmLimestone);
+                ribR.position.z = zOff;
+                gateGroup.add(ribR);
+            });
+
+            const headerBlock = new THREE.Mesh(new THREE.BoxGeometry(12.6, 2.2, 1.85), creamStone);
+            headerBlock.position.set(0, 8.45, 0);
+            headerBlock.castShadow = true;
+            headerBlock.receiveShadow = true;
+            gateGroup.add(headerBlock);
+
+            const signGeo = new THREE.PlaneGeometry(11.6, 1.95);
+            const frontSign = new THREE.Mesh(signGeo, signboardMat);
+            frontSign.position.set(0, 8.45, 0.94);
+            gateGroup.add(frontSign);
+
+            const backSign = new THREE.Mesh(signGeo, signboardMat);
+            backSign.position.set(0, 8.45, -0.94);
+            backSign.rotation.y = Math.PI;
+            gateGroup.add(backSign);
+
+            const dentilBand = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.28, 2.05), warmLimestone);
+            dentilBand.position.set(0, 9.65, 0);
+            gateGroup.add(dentilBand);
+
+            for (let dx = -6.2; dx <= 6.2; dx += 0.42) {
+                const dentil = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 2.15), creamStone);
+                dentil.position.set(dx, 9.65, 0);
+                gateGroup.add(dentil);
+            }
+
+            const topCorniceSlab = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.38, 2.35), creamStone);
+            topCorniceSlab.position.set(0, 9.95, 0);
+            topCorniceSlab.castShadow = true;
+            gateGroup.add(topCorniceSlab);
+
+            const sculptureGroup = new THREE.Group();
+            sculptureGroup.position.set(0, 10.14, 0);
+
+            [-1, 1].forEach(side => {
+                const bracketCurve = new THREE.QuadraticBezierCurve3(
+                    new THREE.Vector3(side * 2.1, 0, 0),
+                    new THREE.Vector3(side * 1.45, 0.45, 0),
+                    new THREE.Vector3(side * 1.15, 1.25, 0)
+                );
+                const bracket = new THREE.Mesh(new THREE.TubeGeometry(bracketCurve, 20, 0.08, 8, false), silverMetal);
+                sculptureGroup.add(bracket);
+
+                const subRib = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.14), silverMetal);
+                subRib.position.set(side * 1.45, 0.35, 0);
+                subRib.rotation.z = side * -0.45;
+                sculptureGroup.add(subRib);
+            });
+
+            const globeBase = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, 0.25, 20), silverMetal);
+            globeBase.position.y = 0.125;
+            sculptureGroup.add(globeBase);
+
+            const globeMat = new THREE.MeshStandardMaterial({
+                map: createGlobeTexture(),
+                roughness: 0.42,
+                metalness: 0.35
+            });
+            const globeMesh = new THREE.Mesh(new THREE.SphereGeometry(1.18, 32, 24), globeMat);
+            globeMesh.position.y = 1.28;
+            globeMesh.rotation.y = -0.35;
+            globeMesh.castShadow = true;
+            sculptureGroup.add(globeMesh);
+
+            const rehalGroup = new THREE.Group();
+            rehalGroup.position.set(0, 2.55, 0);
+
+            const board1 = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.1, 1.25), darkWoodMat);
+            board1.rotation.z = Math.PI * 0.22;
+            board1.castShadow = true;
+            rehalGroup.add(board1);
+
+            const board2 = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.1, 1.25), darkWoodMat);
+            board2.rotation.z = -Math.PI * 0.22;
+            board2.castShadow = true;
+            rehalGroup.add(board2);
+
+            const pageMat = new THREE.MeshStandardMaterial({ color: 0xdfb98a, roughness: 0.55 });
+            const quranLeftPage = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.09, 1.38), pageMat);
+            quranLeftPage.position.set(-0.52, 0.52, 0);
+            quranLeftPage.rotation.z = -Math.PI * 0.21;
+            quranLeftPage.castShadow = true;
+            rehalGroup.add(quranLeftPage);
+
+            const quranRightPage = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.09, 1.38), pageMat);
+            quranRightPage.position.set(0.52, 0.52, 0);
+            quranRightPage.rotation.z = Math.PI * 0.21;
+            quranRightPage.castShadow = true;
+            rehalGroup.add(quranRightPage);
+
+            const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.4, 12), bronzeMat);
+            spine.rotation.x = Math.PI / 2;
+            spine.position.set(0, 0.26, 0);
+            rehalGroup.add(spine);
+
+            sculptureGroup.add(rehalGroup);
+            gateGroup.add(sculptureGroup);
+
+            [-5.2, 5.2].forEach(mx => {
+                const mGroup = new THREE.Group();
+                mGroup.position.set(mx, 10.14, 0);
+
+                const lowerShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.88, 2.3, 8), creamStone);
+                lowerShaft.position.y = 1.15;
+                lowerShaft.castShadow = true;
+                mGroup.add(lowerShaft);
+
+                const lowerTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 1.7, 8), jaliMat);
+                lowerTrim.position.y = 1.15;
+                mGroup.add(lowerTrim);
+
+                const balc1 = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 0.88, 0.36, 8), warmLimestone);
+                balc1.position.y = 2.42;
+                balc1.castShadow = true;
+                mGroup.add(balc1);
+
+                const balc1Rail = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.32, 8), sageGreen);
+                balc1Rail.position.y = 2.72;
+                mGroup.add(balc1Rail);
+
+                const midShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.72, 1.85, 16), jaliMat);
+                midShaft.position.y = 3.75;
+                midShaft.castShadow = true;
+                mGroup.add(midShaft);
+
+                const balc2 = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.72, 0.32, 16), warmLimestone);
+                balc2.position.y = 4.8;
+                mGroup.add(balc2);
+
+                const lanternLampMat = new THREE.MeshStandardMaterial({
+                    color: 0xfff8e7,
+                    emissive: 0xffb347,
+                    emissiveIntensity: 0.22
+                });
+                emissiveMaterials.push(lanternLampMat);
+
+                const lanternCore = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.15, 12), lanternLampMat);
+                lanternCore.position.y = 5.45;
+                mGroup.add(lanternCore);
+
+                for (let c = 0; c < 6; c++) {
+                    const ang = (c * Math.PI) / 3;
+                    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.2, 8), creamStone);
+                    col.position.set(Math.cos(ang) * 0.56, 5.45, Math.sin(ang) * 0.56);
+                    mGroup.add(col);
+                }
+
+                const domeCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.68, 0.25, 16), sageGreen);
+                domeCollar.position.y = 6.12;
+                mGroup.add(domeCollar);
+
+                const mDome = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.64, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+                    creamStone
+                );
+                mDome.position.y = 6.22;
+                mDome.castShadow = true;
+                mGroup.add(mDome);
+
+                const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, 0.65, 8), goldFinial);
+                spire.position.y = 7.12;
+                mGroup.add(spire);
+
+                const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.035, 8, 20, Math.PI * 1.4), goldFinial);
+                crescent.position.y = 7.52;
+                crescent.rotation.z = Math.PI * 0.25;
+                mGroup.add(crescent);
+
+                gateGroup.add(mGroup);
+            });
+
+            const gateArchLight = new THREE.PointLight(0xffb74d, 0, 18, 1.5);
+            gateArchLight.position.set(0, 5.5, 25);
+            scene.add(gateArchLight);
+            maghribPointLights.push(gateArchLight);
+
+            const gateSignLight = new THREE.PointLight(0xfff3d6, 0, 16, 1.5);
+            gateSignLight.position.set(0, 9.2, 27.5);
+            scene.add(gateSignLight);
+            maghribPointLights.push(gateSignLight);
+
+            scene.add(gateGroup);
+        }
+
+        // ==========================================
+        // 6. 3-STORY U-PATTERN MADRASAH & CENTRAL MASJID
+        // ==========================================
+        function buildUPatternMadrasah() {
+            const pureWhiteWall = new THREE.MeshStandardMaterial({ color: 0xf9fafb, roughness: 0.55 });
+            const warmWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.48 });
+            const emeraldGreen = new THREE.MeshStandardMaterial({ color: 0x0b6e4f, roughness: 0.4, metalness: 0.1 });
+            const deepEmerald = new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.45 });
+            const terracotta = new THREE.MeshStandardMaterial({ color: 0xc26d4a, roughness: 0.55 });
+            const brownWoodDoor = new THREE.MeshStandardMaterial({ color: 0x7c3424, roughness: 0.48 });
+            const goldAccent = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.65 });
+            const jaliMat = new THREE.MeshStandardMaterial({ map: createIslamicJaliTexture(), roughness: 0.6 });
+
+            const glassMat = new THREE.MeshPhysicalMaterial({
+                color: 0x38bdf8,
+                roughness: 0.1,
+                metalness: 0.15,
+                transmission: 0.45,
+                transparent: true,
+                opacity: 0.78
+            });
+
+            const warmWindowGlow = new THREE.MeshStandardMaterial({
+                color: 0xfff5db,
+                emissive: 0xffb347,
+                emissiveIntensity: 0.1
+            });
+            emissiveMaterials.push(warmWindowGlow);
+
+            const domeGlowMat = new THREE.MeshStandardMaterial({
+                color: 0x0e7c59,
+                emissive: 0x10b981,
+                emissiveIntensity: 0.08,
+                roughness: 0.32,
+                metalness: 0.15
+            });
+            emissiveMaterials.push(domeGlowMat);
+
+            roofAndDomeGroup = new THREE.Group();
+            upperStoriesGroup = new THREE.Group();
+            scene.add(upperStoriesGroup);
+            scene.add(roofAndDomeGroup);
+
+            function addBlock(parent, w, h, d, x, y, z, mat = pureWhiteWall) {
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+                mesh.position.set(x, y, z);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                parent.add(mesh);
+                return mesh;
+            }
+
+            function buildRefVerandaBay(parent, spanWidth, floorCenterY, bayCenterX, bayCenterZ, rotateY = 0) {
+                const bayGroup = new THREE.Group();
+                bayGroup.position.set(bayCenterX, floorCenterY, bayCenterZ);
+                bayGroup.rotation.y = rotateY;
+
+                const bayFloorY = -1.65;
+                const bayTopY = 1.65;
+                const halfW = spanWidth / 2;
+                const clearHalfW = halfW - 0.18;
+                const springY = 0.25;
+                const apexY = 1.42;
+
+                const archShape = new THREE.Shape();
+                archShape.moveTo(-halfW, springY - 0.18);
+                archShape.lineTo(-halfW, bayTopY);
+                archShape.lineTo(halfW, bayTopY);
+                archShape.lineTo(halfW, springY - 0.18);
+
+                archShape.lineTo(clearHalfW - 0.06, springY - 0.18);
+                archShape.quadraticCurveTo(clearHalfW + 0.08, springY + 0.12, clearHalfW, springY + 0.32);
+                archShape.quadraticCurveTo(clearHalfW * 0.72, apexY - 0.15, 0, apexY);
+                archShape.quadraticCurveTo(-clearHalfW * 0.72, apexY - 0.15, -clearHalfW, springY + 0.32);
+                archShape.quadraticCurveTo(-clearHalfW - 0.08, springY + 0.12, -clearHalfW + 0.06, springY - 0.18);
+                archShape.closePath();
+
+                const archGeo = new THREE.ExtrudeGeometry(archShape, {
+                    depth: 0.28,
+                    bevelEnabled: true,
+                    bevelSegments: 2,
+                    steps: 1,
+                    bevelSize: 0.025,
+                    bevelThickness: 0.025
+                });
+                const archMesh = new THREE.Mesh(archGeo, warmWhite);
+                archMesh.position.z = -0.14;
+                archMesh.castShadow = true;
+                archMesh.receiveShadow = true;
+                bayGroup.add(archMesh);
+
+                const archCurveL = new THREE.QuadraticBezierCurve3(
+                    new THREE.Vector3(-clearHalfW, springY + 0.32, 0),
+                    new THREE.Vector3(-clearHalfW * 0.72, apexY - 0.15, 0),
+                    new THREE.Vector3(0, apexY, 0)
+                );
+                const archCurveR = new THREE.QuadraticBezierCurve3(
+                    new THREE.Vector3(clearHalfW, springY + 0.32, 0),
+                    new THREE.Vector3(clearHalfW * 0.72, apexY - 0.15, 0),
+                    new THREE.Vector3(0, apexY, 0)
+                );
+                [-0.155, 0.155].forEach(zSide => {
+                    const ribL = new THREE.Mesh(new THREE.TubeGeometry(archCurveL, 16, 0.036, 6, false), goldAccent);
+                    ribL.position.z = zSide;
+                    bayGroup.add(ribL);
+
+                    const ribR = new THREE.Mesh(new THREE.TubeGeometry(archCurveR, 16, 0.036, 6, false), goldAccent);
+                    ribR.position.z = zSide;
+                    bayGroup.add(ribR);
+
+                    const keystone = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.22, 4), goldAccent);
+                    keystone.position.set(0, apexY + 0.08, zSide);
+                    bayGroup.add(keystone);
+                });
+
+                const topTrim = new THREE.Mesh(new THREE.BoxGeometry(spanWidth, 0.08, 0.33), emeraldGreen);
+                topTrim.position.set(0, bayTopY - 0.05, 0);
+                bayGroup.add(topTrim);
+
+                const goldLine = new THREE.Mesh(new THREE.BoxGeometry(spanWidth, 0.035, 0.35), goldAccent);
+                goldLine.position.set(0, bayTopY - 0.11, 0);
+                bayGroup.add(goldLine);
+
+                const railHeight = 0.92;
+                const plinthBase = new THREE.Mesh(new THREE.BoxGeometry(spanWidth - 0.2, 0.16, 0.24), emeraldGreen);
+                plinthBase.position.set(0, bayFloorY + 0.08, 0);
+                plinthBase.castShadow = true;
+                bayGroup.add(plinthBase);
+
+                const bottomGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(spanWidth - 0.2, 0.035, 0.26), goldAccent);
+                bottomGoldTrim.position.set(0, bayFloorY + 0.17, 0);
+                bayGroup.add(bottomGoldTrim);
+
+                const topHandrail = new THREE.Mesh(new THREE.BoxGeometry(spanWidth - 0.2, 0.1, 0.26), warmWhite);
+                topHandrail.position.set(0, bayFloorY + railHeight, 0);
+                topHandrail.castShadow = true;
+                bayGroup.add(topHandrail);
+
+                const topEmeraldBand = new THREE.Mesh(new THREE.BoxGeometry(spanWidth - 0.2, 0.04, 0.24), emeraldGreen);
+                topEmeraldBand.position.set(0, bayFloorY + railHeight - 0.06, 0);
+                bayGroup.add(topEmeraldBand);
+
+                const spindleCount = Math.max(6, Math.floor((spanWidth - 0.45) / 0.24));
+                const usableSpan = spanWidth - 0.5;
+                for (let s = 0; s <= spindleCount; s++) {
+                    const sx = -usableSpan / 2 + (s / spindleCount) * usableSpan;
+
+                    const spindleShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.038, railHeight - 0.24, 8), warmWhite);
+                    spindleShaft.position.set(sx, bayFloorY + 0.52, 0);
+                    spindleShaft.castShadow = true;
+                    bayGroup.add(spindleShaft);
+
+                    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), warmWhite);
+                    bulb.scale.set(1, 1.45, 1);
+                    bulb.position.set(sx, bayFloorY + 0.42, 0);
+                    bayGroup.add(bulb);
+
+                    const goldCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.035, 8), goldAccent);
+                    goldCollar.position.set(sx, bayFloorY + 0.62, 0);
+                    bayGroup.add(goldCollar);
+                }
+
+                parent.add(bayGroup);
+            }
+
+            function buildRefVerandaPillar(parent, floorCenterY, px, pz) {
+                const pGroup = new THREE.Group();
+                pGroup.position.set(px, floorCenterY, pz);
+
+                const base = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.94, 0.46), warmWhite);
+                base.position.y = -1.18;
+                base.castShadow = true;
+                pGroup.add(base);
+
+                const baseEmerald = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.62, 0.48), emeraldGreen);
+                baseEmerald.position.y = -1.18;
+                pGroup.add(baseEmerald);
+
+                const baseGoldCap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.5), goldAccent);
+                baseGoldCap.position.y = -0.72;
+                pGroup.add(baseGoldCap);
+
+                const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.92, 0.34), warmWhite);
+                shaft.position.y = -0.24;
+                shaft.castShadow = true;
+                pGroup.add(shaft);
+
+                [-0.14, 0.14].forEach(ox => {
+                    [-0.14, 0.14].forEach(oz => {
+                        const flute = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.88, 6), goldAccent);
+                        flute.position.set(ox, -0.24, oz);
+                        pGroup.add(flute);
+                    });
+                });
+
+                const neckRing = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.42), emeraldGreen);
+                neckRing.position.y = 0.02;
+                pGroup.add(neckRing);
+
+                const cap1 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.46), warmWhite);
+                cap1.position.y = 0.1;
+                pGroup.add(cap1);
+
+                const cap2 = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.08, 0.52), goldAccent);
+                cap2.position.y = 0.18;
+                pGroup.add(cap2);
+
+                parent.add(pGroup);
+            }
+
+            function buildVerandaDoor(parent, w, h, d, x, y, z, rotateY = 0) {
+                const dGroup = new THREE.Group();
+                dGroup.position.set(x, y, z);
+                dGroup.rotation.y = rotateY;
+
+                const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, h + 0.1, d + 0.05), warmWhite);
+                dGroup.add(frame);
+
+                const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(w, h, d + 0.08), brownWoodDoor);
+                dGroup.add(doorLeaf);
+
+                const seam = new THREE.Mesh(new THREE.BoxGeometry(0.04, h, d + 0.1), warmWhite);
+                dGroup.add(seam);
+
+                const transom = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, 0.35, d + 0.1), warmWindowGlow);
+                transom.position.y = h / 2 - 0.25;
+                dGroup.add(transom);
+
+                parent.add(dGroup);
+            }
+
+            function addIslamicWindow(parent, w, h, d, x, y, z, rotateY = 0) {
+                const winGroup = new THREE.Group();
+                winGroup.position.set(x, y, z);
+                winGroup.rotation.y = rotateY;
+
+                const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, h + 0.18, d + 0.08), emeraldGreen);
+                winGroup.add(frame);
+
+                const back = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, h - 0.08, d * 0.4), warmWindowGlow);
+                winGroup.add(back);
+
+                const glass = new THREE.Mesh(new THREE.BoxGeometry(w, h, d + 0.12), glassMat);
+                winGroup.add(glass);
+
+                const archTop = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.52, w * 0.52, d + 0.14, 16, 1, false, 0, Math.PI), emeraldGreen);
+                archTop.rotation.z = Math.PI / 2;
+                archTop.rotation.y = Math.PI / 2;
+                archTop.position.y = h * 0.5;
+                winGroup.add(archTop);
+
+                parent.add(winGroup);
+            }
+
+            const floorHeights = [2.2, 5.7, 9.2];
+
+            floorHeights.forEach((fy, floorIdx) => {
+                const targetGroup = floorIdx === 0 ? scene : upperStoriesGroup;
+
+                addBlock(targetGroup, 40, 3.3, 7.2, 0, fy, -11.4, pureWhiteWall);
+                addBlock(targetGroup, 5.8, 3.3, 19, -17.1, fy, 3.5, pureWhiteWall);
+                addBlock(targetGroup, 5.8, 3.3, 19, 17.1, fy, 3.5, pureWhiteWall);
+
+                const slabY = fy - 1.65;
+                addBlock(targetGroup, 40.4, 0.25, 9.4, 0, slabY, -10.5, warmWhite);
+                addBlock(targetGroup, 8.4, 0.25, 19.4, -16.0, slabY, 3.5, warmWhite);
+                addBlock(targetGroup, 8.4, 0.25, 19.4, 16.0, slabY, 3.5, warmWhite);
+
+                addBlock(targetGroup, 0.14, 0.12, 19.3, -11.82, slabY + 0.04, 3.5, emeraldGreen);
+                addBlock(targetGroup, 0.16, 0.05, 19.35, -11.81, slabY - 0.06, 3.5, goldAccent);
+
+                addBlock(targetGroup, 0.14, 0.12, 19.3, 11.82, slabY + 0.04, 3.5, emeraldGreen);
+                addBlock(targetGroup, 0.16, 0.05, 19.35, 11.81, slabY - 0.06, 3.5, goldAccent);
+
+                addBlock(targetGroup, 40.3, 0.12, 0.14, 0, slabY + 0.04, -5.82, emeraldGreen);
+                addBlock(targetGroup, 40.35, 0.05, 0.16, 0, slabY - 0.06, -5.81, goldAccent);
+
+                const wingSpan = 2.95;
+                const wingStartZ = -5.8;
+                for (let i = 0; i < 6; i++) {
+                    const pz1 = wingStartZ + i * wingSpan;
+                    const pz2 = pz1 + wingSpan;
+                    const bayMidZ = (pz1 + pz2) / 2;
+
+                    buildRefVerandaPillar(targetGroup, fy, -12.1, pz1);
+                    if (i === 5) buildRefVerandaPillar(targetGroup, fy, -12.1, pz2);
+                    buildRefVerandaBay(targetGroup, wingSpan, fy, -12.1, bayMidZ, Math.PI / 2);
+                }
+
+                for (let i = 0; i < 6; i++) {
+                    const pz1 = wingStartZ + i * wingSpan;
+                    const pz2 = pz1 + wingSpan;
+                    const bayMidZ = (pz1 + pz2) / 2;
+
+                    buildRefVerandaPillar(targetGroup, fy, 12.1, pz1);
+                    if (i === 5) buildRefVerandaPillar(targetGroup, fy, 12.1, pz2);
+                    buildRefVerandaBay(targetGroup, wingSpan, fy, 12.1, bayMidZ, -Math.PI / 2);
+                }
+
+                [-16.0, 16.0].forEach(wx => {
+                    const frontSpan = 2.65;
+                    for (let j = -1; j <= 1; j++) {
+                        const bx = wx + j * frontSpan;
+                        buildRefVerandaBay(targetGroup, frontSpan, fy, bx, 13.05, 0);
+                    }
+                    [-1.5, -0.5, 0.5, 1.5].forEach(mult => {
+                        buildRefVerandaPillar(targetGroup, fy, wx + mult * frontSpan, 13.05);
+                    });
+                });
+
+                const centralSpan = 3.2;
+                [-18.6, -15.4, -12.2, -9.0].forEach((bx, idx) => {
+                    buildRefVerandaBay(targetGroup, centralSpan, fy, bx, -6.1, 0);
+                    buildRefVerandaPillar(targetGroup, fy, bx - centralSpan / 2, -6.1);
+                    if (idx === 3) buildRefVerandaPillar(targetGroup, fy, bx + centralSpan / 2, -6.1);
+                });
+                [9.0, 12.2, 15.4, 18.6].forEach((bx, idx) => {
+                    buildRefVerandaBay(targetGroup, centralSpan, fy, bx, -6.1, 0);
+                    buildRefVerandaPillar(targetGroup, fy, bx - centralSpan / 2, -6.1);
+                    if (idx === 3) buildRefVerandaPillar(targetGroup, fy, bx + centralSpan / 2, -6.1);
+                });
+
+                [-3.2, 1.5, 6.2, 10.6].forEach((wz, idx) => {
+                    if (idx % 2 === 0) {
+                        buildVerandaDoor(targetGroup, 1.35, 2.25, 0.18, -14.2, fy - 0.45, wz, Math.PI / 2);
+                        buildVerandaDoor(targetGroup, 1.35, 2.25, 0.18, 14.2, fy - 0.45, wz, -Math.PI / 2);
+                    } else {
+                        addIslamicWindow(targetGroup, 1.45, 1.85, 0.22, -14.2, fy + 0.05, wz, Math.PI / 2);
+                        addIslamicWindow(targetGroup, 1.45, 1.85, 0.22, 14.2, fy + 0.05, wz, -Math.PI / 2);
+                    }
+                    addIslamicWindow(targetGroup, 1.55, 2.1, 0.25, -20.0, fy + 0.05, wz, Math.PI / 2);
+                    addIslamicWindow(targetGroup, 1.55, 2.1, 0.25, 20.0, fy + 0.05, wz, Math.PI / 2);
+                });
+
+                buildVerandaDoor(targetGroup, 1.4, 2.25, 0.18, -16.0, fy - 0.45, 12.85, 0);
+                buildVerandaDoor(targetGroup, 1.4, 2.25, 0.18, 16.0, fy - 0.45, 12.85, 0);
+
+                [-17.0, -10.6, 10.6, 17.0].forEach((wx, idx) => {
+                    if (idx % 2 === 0) {
+                        buildVerandaDoor(targetGroup, 1.4, 2.25, 0.18, wx, fy - 0.45, -7.8, 0);
+                    } else {
+                        addIslamicWindow(targetGroup, 1.6, 1.9, 0.22, wx, fy + 0.05, -7.8, 0);
+                    }
+                });
+            });
+
+            // ==========================================
+            // GRAND CENTRAL MASJID PISHTAQ PORTAL
+            // ==========================================
+            const portalGroup = new THREE.Group();
+            const pishtaqHeaderMat = new THREE.MeshStandardMaterial({
+                map: createMasjidPishtaqHeaderTexture(),
+                roughness: 0.45
+            });
+            const pishtaqSpandrelMat = new THREE.MeshStandardMaterial({
+                map: createMasjidSpandrelTexture(),
+                roughness: 0.48
+            });
+
+            addBlock(portalGroup, 11.4, 11.6, 3.2, 0, 6.2, -6.8, warmWhite);
+            addBlock(portalGroup, 6.4, 0.22, 0.95, 0, 0.56, -4.85, emeraldGreen);
+            addBlock(portalGroup, 5.8, 0.22, 0.55, 0, 0.78, -5.0, warmWhite);
+
+            const headerFrame = new THREE.Mesh(new THREE.BoxGeometry(7.35, 1.92, 0.42), deepEmerald);
+            headerFrame.position.set(0, 9.65, -5.12);
+            headerFrame.castShadow = true;
+            portalGroup.add(headerFrame);
+
+            const headerGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(7.48, 0.1, 0.48), goldAccent);
+            headerGoldTrim.position.set(0, 10.64, -5.1);
+            portalGroup.add(headerGoldTrim);
+
+            const headerFace = new THREE.Mesh(new THREE.PlaneGeometry(7.18, 1.78), pishtaqHeaderMat);
+            headerFace.position.set(0, 9.65, -4.9);
+            portalGroup.add(headerFace);
+
+            const pHalfW = 3.6;
+            const pClearHalfW = 2.68;
+            const pBottomY = 0.45;
+            const pSpringY = 5.35;
+            const pApexY = 8.25;
+            const pTopY = 8.75;
+
+            const pArchShape = new THREE.Shape();
+            pArchShape.moveTo(-pHalfW, pBottomY);
+            pArchShape.lineTo(-pHalfW, pTopY);
+            pArchShape.lineTo(pHalfW, pTopY);
+            pArchShape.lineTo(pHalfW, pBottomY);
+            pArchShape.lineTo(pClearHalfW, pBottomY);
+            pArchShape.lineTo(pClearHalfW, pSpringY);
+            pArchShape.quadraticCurveTo(pClearHalfW * 0.85, 7.35, 0, pApexY);
+            pArchShape.quadraticCurveTo(-pClearHalfW * 0.85, 7.35, -pClearHalfW, pSpringY);
+            pArchShape.lineTo(-pClearHalfW, pBottomY);
+            pArchShape.closePath();
+
+            const pArchGeo = new THREE.ExtrudeGeometry(pArchShape, {
+                depth: 0.42,
+                bevelEnabled: true,
+                bevelSegments: 2,
+                steps: 1,
+                bevelSize: 0.03,
+                bevelThickness: 0.03
+            });
+            const pArchMesh = new THREE.Mesh(pArchGeo, emeraldGreen);
+            pArchMesh.position.set(0, 0, -5.32);
+            pArchMesh.castShadow = true;
+            pArchMesh.receiveShadow = true;
+            portalGroup.add(pArchMesh);
+
+            const spandrelShape = new THREE.Shape();
+            spandrelShape.moveTo(-pClearHalfW - 0.15, pSpringY);
+            spandrelShape.lineTo(-pClearHalfW - 0.15, pTopY - 0.08);
+            spandrelShape.lineTo(pClearHalfW + 0.15, pTopY - 0.08);
+            spandrelShape.lineTo(pClearHalfW + 0.15, pSpringY);
+            spandrelShape.quadraticCurveTo(pClearHalfW * 0.85, 7.35, 0, pApexY);
+            spandrelShape.quadraticCurveTo(-pClearHalfW * 0.85, 7.35, -pClearHalfW - 0.15, pSpringY);
+            spandrelShape.closePath();
+
+            const spandrelGeo = new THREE.ShapeGeometry(spandrelShape);
+            const spandrelPosAttr = spandrelGeo.attributes.position;
+            const spandrelUvAttr = spandrelGeo.attributes.uv;
+            for (let i = 0; i < spandrelPosAttr.count; i++) {
+                const vx = spandrelPosAttr.getX(i);
+                const vy = spandrelPosAttr.getY(i);
+                spandrelUvAttr.setXY(i, (vx + pClearHalfW + 0.15) / ((pClearHalfW + 0.15) * 2), (vy - pSpringY) / (pTopY - pSpringY));
+            }
+            const spandrelOverlay = new THREE.Mesh(spandrelGeo, pishtaqSpandrelMat);
+            spandrelOverlay.position.set(0, 0, -4.88);
+            portalGroup.add(spandrelOverlay);
+
+            const pCurveL = new THREE.QuadraticBezierCurve3(
+                new THREE.Vector3(-pClearHalfW, pSpringY, 0),
+                new THREE.Vector3(-pClearHalfW * 0.85, 7.35, 0),
+                new THREE.Vector3(0, pApexY, 0)
+            );
+            const pCurveR = new THREE.QuadraticBezierCurve3(
+                new THREE.Vector3(pClearHalfW, pSpringY, 0),
+                new THREE.Vector3(pClearHalfW * 0.85, 7.35, 0),
+                new THREE.Vector3(0, pApexY, 0)
+            );
+            const pRibL = new THREE.Mesh(new THREE.TubeGeometry(pCurveL, 28, 0.095, 8, false), goldAccent);
+            pRibL.position.z = -4.92;
+            portalGroup.add(pRibL);
+
+            const pRibR = new THREE.Mesh(new THREE.TubeGeometry(pCurveR, 28, 0.095, 8, false), goldAccent);
+            pRibR.position.z = -4.92;
+            portalGroup.add(pRibR);
+
+            [-pClearHalfW, pClearHalfW].forEach(cx => {
+                const colShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, pSpringY - pBottomY, 16), warmWhite);
+                colShaft.position.set(cx, (pSpringY + pBottomY) / 2, -4.92);
+                colShaft.castShadow = true;
+                portalGroup.add(colShaft);
+
+                const colBase = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.42), emeraldGreen);
+                colBase.position.set(cx, pBottomY + 0.18, -4.92);
+                portalGroup.add(colBase);
+
+                const colCap = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.15, 0.34, 16), goldAccent);
+                colCap.position.set(cx, pSpringY - 0.1, -4.92);
+                portalGroup.add(colCap);
+            });
+
+            [-4.6, 4.6].forEach(jx => {
+                const jaliFrame = new THREE.Mesh(new THREE.BoxGeometry(1.52, 9.72, 0.24), goldAccent);
+                jaliFrame.position.set(jx, 5.8, -5.16);
+                portalGroup.add(jaliFrame);
+
+                const jaliPanel = new THREE.Mesh(new THREE.BoxGeometry(1.38, 9.58, 0.26), jaliMat);
+                jaliPanel.position.set(jx, 5.8, -5.15);
+                portalGroup.add(jaliPanel);
+            });
+
+            const nicheBack = new THREE.Mesh(new THREE.BoxGeometry(5.55, 9.1, 0.14), warmWhite);
+            nicheBack.position.set(0, 5.05, -5.06);
+            nicheBack.receiveShadow = true;
+            portalGroup.add(nicheBack);
+
+            const doorMat = new THREE.MeshStandardMaterial({
+                map: createIslamicCarvedDoorTexture(),
+                roughness: 0.45
+            });
+            const doorOuterFrame = new THREE.Mesh(new THREE.BoxGeometry(2.76, 4.18, 0.16), emeraldGreen);
+            doorOuterFrame.position.set(0, 2.75, -4.96);
+            portalGroup.add(doorOuterFrame);
+
+            const doorGoldBorder = new THREE.Mesh(new THREE.BoxGeometry(2.58, 4.02, 0.18), goldAccent);
+            doorGoldBorder.position.set(0, 2.73, -4.95);
+            portalGroup.add(doorGoldBorder);
+
+            const woodenDoorMesh = new THREE.Mesh(new THREE.BoxGeometry(2.42, 3.88, 0.2), doorMat);
+            woodenDoorMesh.position.set(0, 2.7, -4.94);
+            woodenDoorMesh.castShadow = true;
+            portalGroup.add(woodenDoorMesh);
+
+            [-0.18, 0.18].forEach(hx => {
+                const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), goldAccent);
+                handle.position.set(hx, 2.55, -4.82);
+                portalGroup.add(handle);
+            });
+
+            [-1.4, 1.4].forEach(lx => {
+                const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.1, 6), goldAccent);
+                chain.position.set(lx, 7.1, -4.92);
+                portalGroup.add(chain);
+
+                const lanternBody = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.42, 8), warmWindowGlow);
+                lanternBody.position.set(lx, 6.45, -4.92);
+                portalGroup.add(lanternBody);
+
+                const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.22, 8), goldAccent);
+                lanternCap.position.set(lx, 6.75, -4.92);
+                portalGroup.add(lanternCap);
+            });
+
+            const portalCrown = new THREE.Mesh(new THREE.BoxGeometry(12.0, 0.65, 3.6), terracotta);
+            portalCrown.position.set(0, 12.1, -6.8);
+            portalGroup.add(portalCrown);
+
+            const crownGoldBand = new THREE.Mesh(new THREE.BoxGeometry(12.12, 0.12, 3.72), goldAccent);
+            crownGoldBand.position.set(0, 11.75, -6.8);
+            portalGroup.add(crownGoldBand);
+
+            scene.add(portalGroup);
+
+            addBlock(roofAndDomeGroup, 40.8, 0.4, 9.8, 0, 11.15, -10.5, warmWhite);
+            addBlock(roofAndDomeGroup, 8.8, 0.4, 19.8, -16.0, 11.15, 3.5, warmWhite);
+            addBlock(roofAndDomeGroup, 8.8, 0.4, 19.8, 16.0, 11.15, 3.5, warmWhite);
+
+            addBlock(roofAndDomeGroup, 41.2, 0.25, 10.2, 0, 10.95, -10.5, emeraldGreen);
+            addBlock(roofAndDomeGroup, 9.2, 0.25, 20.2, -16.0, 10.95, 3.5, emeraldGreen);
+            addBlock(roofAndDomeGroup, 9.2, 0.25, 20.2, 16.0, 10.95, 3.5, emeraldGreen);
+
+            addBlock(roofAndDomeGroup, 40.6, 0.75, 0.3, 0, 11.7, -15.2, warmWhite);
+            addBlock(roofAndDomeGroup, 0.3, 0.75, 28.5, -20.2, 11.7, -0.9, warmWhite);
+            addBlock(roofAndDomeGroup, 0.3, 0.75, 28.5, 20.2, 11.7, -0.9, warmWhite);
+
+            const domeDrum = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.4, 1.6, 24), warmWhite);
+            domeDrum.position.set(0, 12.1, -9.8);
+            domeDrum.castShadow = true;
+            roofAndDomeGroup.add(domeDrum);
+
+            const drumBand = new THREE.Mesh(new THREE.CylinderGeometry(4.45, 4.45, 0.35, 24), terracotta);
+            drumBand.position.set(0, 12.8, -9.8);
+            roofAndDomeGroup.add(drumBand);
+
+            const mainDome = new THREE.Mesh(
+                new THREE.SphereGeometry(4.15, 32, 24, 0, Math.PI * 2, 0, Math.PI / 2),
+                domeGlowMat
+            );
+            mainDome.position.set(0, 12.9, -9.8);
+            mainDome.castShadow = true;
+            roofAndDomeGroup.add(mainDome);
+
+            const finialRod = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 1.8, 12), goldAccent);
+            finialRod.position.set(0, 17.8, -9.8);
+            roofAndDomeGroup.add(finialRod);
+
+            const finialCrescent = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.08, 10, 24, Math.PI * 1.4), goldAccent);
+            finialCrescent.position.set(0, 18.7, -9.8);
+            finialCrescent.rotation.z = Math.PI * 0.25;
+            roofAndDomeGroup.add(finialCrescent);
+
+            [-6.6, 6.6].forEach(mx => {
+                const minaretGroup = new THREE.Group();
+                minaretGroup.position.set(mx, 0.45, -5.6);
+
+                const plinth1 = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.65, 2.05), emeraldGreen);
+                plinth1.position.y = 0.325;
+                plinth1.castShadow = true;
+                minaretGroup.add(plinth1);
+
+                const plinthGold = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.14, 2.12), goldAccent);
+                plinthGold.position.y = 0.72;
+                minaretGroup.add(plinthGold);
+
+                const baseShaft = new THREE.Mesh(new THREE.BoxGeometry(1.62, 10.6, 1.62), warmWhite);
+                baseShaft.position.y = 6.05;
+                baseShaft.castShadow = true;
+                minaretGroup.add(baseShaft);
+
+                [-0.78, 0.78].forEach(cx => {
+                    [-0.78, 0.78].forEach(cz => {
+                        const cornerRib = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 10.6, 8), goldAccent);
+                        cornerRib.position.set(cx, 6.05, cz);
+                        minaretGroup.add(cornerRib);
+                    });
+                });
+
+                [3.4, 7.8].forEach(bandY => {
+                    const belt = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.24, 1.74), emeraldGreen);
+                    belt.position.y = bandY;
+                    minaretGroup.add(belt);
+
+                    const beltGold = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.08, 1.78), goldAccent);
+                    beltGold.position.y = bandY + 0.15;
+                    minaretGroup.add(beltGold);
+                });
+
+                [2.1, 5.6, 9.5].forEach(panelY => {
+                    const jaliF = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.85, 0.08), jaliMat);
+                    jaliF.position.set(0, panelY, 0.82);
+                    minaretGroup.add(jaliF);
+
+                    const borderF = new THREE.Mesh(new THREE.BoxGeometry(1.12, 2.02, 0.05), emeraldGreen);
+                    borderF.position.set(0, panelY, 0.81);
+                    minaretGroup.add(borderF);
+
+                    [-0.82, 0.82].forEach(sx => {
+                        const sideJali = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.85, 0.95), jaliMat);
+                        sideJali.position.set(sx, panelY, 0);
+                        minaretGroup.add(sideJali);
+
+                        const sideBorder = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.02, 1.12), emeraldGreen);
+                        sideBorder.position.set(sx * 0.99, panelY, 0);
+                        minaretGroup.add(sideBorder);
+                    });
+                });
+
+                const muq1Low = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 0.95, 0.28, 8), goldAccent);
+                muq1Low.position.y = 11.45;
+                minaretGroup.add(muq1Low);
+
+                const muq1Mid = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.12, 0.32, 8), terracotta);
+                muq1Mid.position.y = 11.72;
+                muq1Mid.castShadow = true;
+                minaretGroup.add(muq1Mid);
+
+                const balc1Rail = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.55, 8), jaliMat);
+                balc1Rail.position.y = 12.12;
+                minaretGroup.add(balc1Rail);
+
+                const balc1Cap = new THREE.Mesh(new THREE.CylinderGeometry(1.36, 1.36, 0.1, 8), goldAccent);
+                balc1Cap.position.y = 12.42;
+                minaretGroup.add(balc1Cap);
+
+                const octShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.92, 2.2, 8), warmWhite);
+                octShaft.position.y = 13.5;
+                octShaft.castShadow = true;
+                minaretGroup.add(octShaft);
+
+                const octJali = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 1.6, 8), jaliMat);
+                octJali.position.y = 13.5;
+                minaretGroup.add(octJali);
+
+                const midCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.98, 0.22, 16), emeraldGreen);
+                midCollar.position.y = 14.68;
+                minaretGroup.add(midCollar);
+
+                const roundShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.84, 2.3, 24), warmWhite);
+                roundShaft.position.y = 15.9;
+                roundShaft.castShadow = true;
+                minaretGroup.add(roundShaft);
+
+                for (let f = 0; f < 12; f++) {
+                    const fAng = (f * Math.PI * 2) / 12;
+                    const flute = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 2.2, 6), goldAccent);
+                    flute.position.set(Math.cos(fAng) * 0.8, 15.9, Math.sin(fAng) * 0.8);
+                    minaretGroup.add(flute);
+                }
+
+                const muq2Low = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.78, 0.26, 16), goldAccent);
+                muq2Low.position.y = 17.15;
+                minaretGroup.add(muq2Low);
+
+                const muq2Top = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 0.98, 0.3, 16), emeraldGreen);
+                muq2Top.position.y = 17.42;
+                minaretGroup.add(muq2Top);
+
+                const balc2Rail = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.48, 16), jaliMat);
+                balc2Rail.position.y = 17.78;
+                minaretGroup.add(balc2Rail);
+
+                const balc2Cap = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.08, 16), goldAccent);
+                balc2Cap.position.y = 18.04;
+                minaretGroup.add(balc2Cap);
+
+                const lanternCore = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.65, 16), warmWindowGlow);
+                lanternCore.position.y = 18.88;
+                minaretGroup.add(lanternCore);
+
+                for (let c = 0; c < 8; c++) {
+                    const ang = (c * Math.PI) / 4;
+                    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.75, 8), warmWhite);
+                    col.position.set(Math.cos(ang) * 0.68, 18.92, Math.sin(ang) * 0.68);
+                    minaretGroup.add(col);
+
+                    const colRing = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), goldAccent);
+                    colRing.position.set(Math.cos(ang) * 0.68, 19.72, Math.sin(ang) * 0.68);
+                    minaretGroup.add(colRing);
+                }
+
+                const domeCornice = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.76, 0.26, 20), terracotta);
+                domeCornice.position.y = 19.88;
+                minaretGroup.add(domeCornice);
+
+                const miniDome = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.78, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+                    domeGlowMat
+                );
+                miniDome.position.y = 20.0;
+                miniDome.castShadow = true;
+                minaretGroup.add(miniDome);
+
+                for (let r = 0; r < 8; r++) {
+                    const rib = new THREE.Mesh(
+                        new THREE.TorusGeometry(0.79, 0.025, 6, 20, Math.PI),
+                        goldAccent
+                    );
+                    rib.position.y = 20.0;
+                    rib.rotation.y = (r * Math.PI) / 8;
+                    minaretGroup.add(rib);
+                }
+
+                const finialBase = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), goldAccent);
+                finialBase.position.y = 20.85;
+                minaretGroup.add(finialBase);
+
+                const miniSpire = new THREE.Mesh(new THREE.ConeGeometry(0.09, 1.05, 10), goldAccent);
+                miniSpire.position.y = 21.42;
+                minaretGroup.add(miniSpire);
+
+                const miniCrescent = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.045, 8, 20, Math.PI * 1.4), goldAccent);
+                miniCrescent.position.y = 22.05;
+                miniCrescent.rotation.z = Math.PI * 0.25;
+                minaretGroup.add(miniCrescent);
+
+                roofAndDomeGroup.add(minaretGroup);
+            });
+
+            const lightSpecs = [
+                { pos: [0, 14.2, -6.5], color: 0x34d399, dist: 26 },
+                { pos: [0, 4.0, -5.0], color: 0xffb347, dist: 24 },
+                { pos: [-13.0, 4.5, 3.5], color: 0xffb347, dist: 24 },
+                { pos: [13.0, 4.5, 3.5], color: 0xffb347, dist: 24 },
+                { pos: [0, 3.2, 6.0], color: 0xfde68a, dist: 28 }
+            ];
+            lightSpecs.forEach(spec => {
+                const pt = new THREE.PointLight(spec.color, 0, spec.dist, 1.5);
+                pt.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
+                scene.add(pt);
+                maghribPointLights.push(pt);
+            });
+        }
+
+        // ==========================================
+        // 6B. TWO MODERN 2-STORY RESIDENTIAL HOUSES ("Home")
+        // ==========================================
+        function buildFrontModernHomes() {
+            const modernWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+            const slateAccent = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
+            const warmWoodPanel = new THREE.MeshStandardMaterial({ color: 0x9a5b32, roughness: 0.55 });
+            const bronzeTrim = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.6 });
+            const tintedGlass = new THREE.MeshPhysicalMaterial({
+                color: 0x0284c7,
+                roughness: 0.08,
+                metalness: 0.2,
+                transmission: 0.5,
+                transparent: true,
+                opacity: 0.78
+            });
+            const homeGlowMat = new THREE.MeshStandardMaterial({
+                color: 0xfffbeb,
+                emissive: 0xfbbf24,
+                emissiveIntensity: 0.12
+            });
+            emissiveMaterials.push(homeGlowMat);
+
+            function addBox(parent, w, h, d, x, y, z, mat) {
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+                mesh.position.set(x, y, z);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                parent.add(mesh);
+                return mesh;
+            }
+
+            [-1, 1].forEach(side => {
+                const homeGroup = new THREE.Group();
+                const hx = side * 15.2;
+                const hz = 18.8;
+                homeGroup.position.set(hx, 0.45, hz);
+
+                const houseW = 9.6;
+                const houseD = 9.4;
+
+                addBox(homeGroup, houseW, 3.2, houseD, 0, 1.6, 0, modernWhite);
+                addBox(homeGroup, houseW - 0.6, 3.1, houseD - 0.8, side * 0.2, 4.75, -0.2, modernWhite);
+
+                addBox(homeGroup, houseW + 0.7, 0.28, houseD + 0.9, 0, 3.22, 0.1, slateAccent);
+                addBox(homeGroup, houseW + 0.2, 0.28, houseD + 0.4, side * 0.2, 6.32, 0.05, slateAccent);
+
+                addBox(homeGroup, houseW + 0.1, 0.65, 0.16, side * 0.2, 6.75, houseD / 2 + 0.15, modernWhite);
+                addBox(homeGroup, houseW + 0.1, 0.65, 0.16, side * 0.2, 6.75, -houseD / 2 - 0.05, modernWhite);
+                addBox(homeGroup, 0.16, 0.65, houseD + 0.2, -side * (houseW / 2 - 0.15), 6.75, 0.05, modernWhite);
+                addBox(homeGroup, 0.16, 0.65, houseD + 0.2, side * (houseW / 2 + 0.25), 6.75, 0.05, modernWhite);
+
+                addBox(homeGroup, 3.2, 2.1, 3.6, side * 2.2, 7.45, -1.8, slateAccent);
+                addBox(homeGroup, 3.5, 0.22, 3.9, side * 2.2, 8.55, -1.8, warmWoodPanel);
+
+                const innerSign = -side;
+                addBox(homeGroup, 0.42, 6.4, 2.4, innerSign * (houseW / 2 + 0.12), 3.2, 1.4, warmWoodPanel);
+                addBox(homeGroup, 2.2, 6.4, 0.35, innerSign * 2.4, 3.2, houseD / 2 + 0.1, slateAccent);
+
+                const balcX = innerSign * (houseW / 2 + 0.55);
+                addBox(homeGroup, 1.2, 0.22, 5.4, balcX, 3.24, -0.8, modernWhite);
+                addBox(homeGroup, 0.08, 0.85, 5.3, innerSign * (houseW / 2 + 1.08), 3.76, -0.8, tintedGlass);
+                addBox(homeGroup, 0.1, 0.06, 5.35, innerSign * (houseW / 2 + 1.08), 4.2, -0.8, bronzeTrim);
+
+                addBox(homeGroup, 5.2, 0.22, 1.15, innerSign * 1.4, 3.24, houseD / 2 + 0.5, modernWhite);
+                addBox(homeGroup, 5.15, 0.85, 0.08, innerSign * 1.4, 3.76, houseD / 2 + 1.02, tintedGlass);
+                addBox(homeGroup, 5.2, 0.06, 0.1, innerSign * 1.4, 4.2, houseD / 2 + 1.02, bronzeTrim);
+
+                addBox(homeGroup, 1.6, 0.16, 2.4, innerSign * (houseW / 2 + 0.65), 0.08, -2.4, slateAccent);
+                addBox(homeGroup, 0.14, 2.45, 1.35, innerSign * (houseW / 2 + 0.02), 1.32, -2.4, warmWoodPanel);
+                addBox(homeGroup, 0.16, 2.45, 0.08, innerSign * (houseW / 2 + 0.03), 1.32, -2.4, bronzeTrim);
+
+                [1.55, 4.7].forEach(wy => {
+                    addBox(homeGroup, 0.14, 1.85, 2.6, innerSign * (houseW / 2 + 0.02), wy, -0.4, homeGlowMat);
+                    addBox(homeGroup, 0.18, 1.85, 2.6, innerSign * (houseW / 2 + 0.03), wy, -0.4, tintedGlass);
+
+                    addBox(homeGroup, 2.8, 1.85, 0.14, -side * 1.2, wy, houseD / 2 + 0.02, homeGlowMat);
+                    addBox(homeGroup, 2.8, 1.85, 0.18, -side * 1.2, wy, houseD / 2 + 0.03, tintedGlass);
+                });
+
+                const porchLight = new THREE.PointLight(0xffb347, 0, 14, 1.5);
+                porchLight.position.set(hx + innerSign * 5.6, 3.0, hz - 2.0);
+                scene.add(porchLight);
+                maghribPointLights.push(porchLight);
+
+                scene.add(homeGroup);
+            });
+        }
+
+        // ==========================================
+        // 7. INTERIOR FURNISHINGS
+        // ==========================================
+        function buildInteriorFurnishings() {
+            const carpetMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.85 });
+            const woodDeskMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.65 });
+            const bedSheetMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 });
+
+            const masjidCarpet = new THREE.Mesh(new THREE.PlaneGeometry(38, 6.4), carpetMat);
+            masjidCarpet.rotation.x = -Math.PI / 2;
+            masjidCarpet.position.set(0, 7.62, -11.4);
+            upperStoriesGroup.add(masjidCarpet);
+
+            for (let z = -3.5; z <= 10.5; z += 2.2) {
+                const bench = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.65, 0.75), woodDeskMat);
+                bench.position.set(-17.1, 7.95, z);
+                upperStoriesGroup.add(bench);
+            }
+
+            for (let z = -4.0; z <= 11.0; z += 3.0) {
+                const bed = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.55, 1.4), bedSheetMat);
+                bed.position.set(17.8, 7.9, z);
+                upperStoriesGroup.add(bed);
+            }
+        }
+
+        // ==========================================
+        // 8. CENTRAL COURTYARD (SAHN), DISTINCT FOUNTAIN, SURROUNDING ROAD & TREES
+        // ==========================================
+        function buildCourtyardWuduAndTrees() {
+            const lawn = new THREE.Mesh(
+                new THREE.BoxGeometry(21.5, 0.14, 18.5),
+                new THREE.MeshStandardMaterial({ color: 0x458b3d, roughness: 0.85 })
+            );
+            lawn.position.set(0, 0.5, 4.0);
+            lawn.receiveShadow = true;
+            scene.add(lawn);
+
+            // Distinct Warm Sandstone Roadways so they contrast clearly with the Fountain & Lawn
+            const roadMat = new THREE.MeshStandardMaterial({ color: 0xcabca4, roughness: 0.68 });
+            const roadBorderMat = new THREE.MeshStandardMaterial({ color: 0x8d7e68, roughness: 0.72 });
+
+            // North-South Avenue Road
+            const mainAxisWalk = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.18, 29.0), roadMat);
+            mainAxisWalk.position.set(0, 0.52, 10.0);
+            mainAxisWalk.receiveShadow = true;
+            scene.add(mainAxisWalk);
+
+            // East-West Cross Road
+            const crossAxisWalk = new THREE.Mesh(new THREE.BoxGeometry(22.6, 0.18, 4.2), roadMat);
+            crossAxisWalk.position.set(0, 0.52, 4.0);
+            crossAxisWalk.receiveShadow = true;
+            scene.add(crossAxisWalk);
+
+            // Neat Circumferential Road surrounding the Fountain
+            const ringRoad = new THREE.Mesh(
+                new THREE.RingGeometry(2.0, 3.85, 32),
+                roadMat
+            );
+            ringRoad.rotation.x = -Math.PI / 2;
+            ringRoad.position.set(0, 0.545, 4.0);
+            ringRoad.receiveShadow = true;
+            scene.add(ringRoad);
+
+            const ringOuterEdging = new THREE.Mesh(
+                new THREE.RingGeometry(3.8, 3.96, 32),
+                roadBorderMat
+            );
+            ringOuterEdging.rotation.x = -Math.PI / 2;
+            ringOuterEdging.position.set(0, 0.548, 4.0);
+            ringOuterEdging.receiveShadow = true;
+            scene.add(ringOuterEdging);
+
+            // Compact & Clearly Distinct Fountain Group (Emerald Marble + Gold + Bright Turquoise Water)
+            const wuduGroup = new THREE.Group();
+            wuduGroup.position.set(0, 0.6, 4.0);
+
+            const emeraldMarbleMat = new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.34, metalness: 0.1 });
+            const ivoryCapMat = new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.35 });
+            const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.72 });
+
+            const basinRim = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.72, 1.86, 0.44, 24),
+                emeraldMarbleMat
+            );
+            basinRim.position.y = 0.22;
+            basinRim.castShadow = true;
+            basinRim.receiveShadow = true;
+            wuduGroup.add(basinRim);
+
+            const topCoping = new THREE.Mesh(
+                new THREE.TorusGeometry(1.7, 0.065, 10, 32),
+                ivoryCapMat
+            );
+            topCoping.rotation.x = Math.PI / 2;
+            topCoping.position.y = 0.44;
+            wuduGroup.add(topCoping);
+
+            const rimGoldRing = new THREE.Mesh(
+                new THREE.TorusGeometry(1.63, 0.028, 10, 32),
+                goldTrimMat
+            );
+            rimGoldRing.rotation.x = Math.PI / 2;
+            rimGoldRing.position.y = 0.46;
+            wuduGroup.add(rimGoldRing);
+
+            const waterDisc = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.52, 1.52, 0.38, 28),
+                new THREE.MeshPhysicalMaterial({
+                    color: 0x0284c7,
+                    emissive: 0x0369a1,
+                    emissiveIntensity: 0.24,
+                    roughness: 0.06,
+                    transparent: true,
+                    opacity: 0.9
+                })
+            );
+            waterDisc.position.y = 0.21;
+            wuduGroup.add(waterDisc);
+
+            // Two-tier Center Spout
+            const lowerPedestal = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.24, 0.38, 0.58, 16),
+                emeraldMarbleMat
+            );
+            lowerPedestal.position.y = 0.36;
+            lowerPedestal.castShadow = true;
+            wuduGroup.add(lowerPedestal);
+
+            const midBowl = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.56, 0.24, 0.14, 20),
+                ivoryCapMat
+            );
+            midBowl.position.y = 0.68;
+            midBowl.castShadow = true;
+            wuduGroup.add(midBowl);
+
+            const upperFinial = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.08, 0.16, 0.36, 14),
+                goldTrimMat
+            );
+            upperFinial.position.y = 0.88;
+            wuduGroup.add(upperFinial);
+
+            // Vertical Water Jet
+            const jetMat = new THREE.MeshPhysicalMaterial({
+                color: 0xf0f9ff,
+                emissive: 0x7dd3fc,
+                emissiveIntensity: 0.4,
+                transparent: true,
+                opacity: 0.78,
+                roughness: 0.05
+            });
+            fountainJetStream = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.045, 0.09, 0.85, 12),
+                jetMat
+            );
+            fountainJetStream.position.y = 1.42;
+            wuduGroup.add(fountainJetStream);
+
+            // Expanding Ripples
+            fountainRipples = [];
+            for (let r = 0; r < 3; r++) {
+                const rippleGeo = new THREE.RingGeometry(0.24, 0.3, 28);
+                const rippleMat = new THREE.MeshBasicMaterial({
+                    color: 0xe0f2fe,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.65
+                });
+                const rippleMesh = new THREE.Mesh(rippleGeo, rippleMat);
+                rippleMesh.rotation.x = -Math.PI / 2;
+                rippleMesh.position.y = 0.41;
+                rippleMesh.userData.phase = r * 0.33;
+                wuduGroup.add(rippleMesh);
+                fountainRipples.push(rippleMesh);
+            }
+
+            // Fountain Droplets
+            const dropletCount = 180;
+            const positions = new Float32Array(dropletCount * 3);
+            dropletVelocities = [];
+            dropletAges = [];
+
+            function resetDroplet(idx, randomAge = false) {
+                const angle = Math.random() * Math.PI * 2;
+                const spreadSpeed = 0.42 + Math.random() * 0.75;
+                const upwardSpeed = 1.55 + Math.random() * 1.05;
+
+                const age = randomAge ? Math.random() * 0.9 : 0;
+                dropletAges[idx] = age;
+                dropletVelocities[idx] = {
+                    vx: Math.cos(angle) * spreadSpeed,
+                    vy: upwardSpeed,
+                    vz: Math.sin(angle) * spreadSpeed,
+                    gravity: 5.8
+                };
+
+                const startR = 0.08;
+                const startY = 1.02;
+                const g = dropletVelocities[idx].gravity;
+                positions[idx * 3] = Math.cos(angle) * startR + dropletVelocities[idx].vx * age;
+                positions[idx * 3 + 1] = Math.max(0.42, startY + dropletVelocities[idx].vy * age - 0.5 * g * age * age);
+                positions[idx * 3 + 2] = Math.sin(angle) * startR + dropletVelocities[idx].vz * age;
+            }
+
+            for (let i = 0; i < dropletCount; i++) {
+                resetDroplet(i, true);
+            }
+
+            const dropletGeo = new THREE.BufferGeometry();
+            dropletGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const dropletMat = new THREE.PointsMaterial({
+                color: 0xf0f9ff,
+                size: 0.08,
+                transparent: true,
+                opacity: 0.88
+            });
+            fountainDroplets = new THREE.Points(dropletGeo, dropletMat);
+            wuduGroup.add(fountainDroplets);
+
+            scene.add(wuduGroup);
+
+            const lampMat = new THREE.MeshStandardMaterial({
+                color: 0xfffbeb,
+                emissive: 0xfbbf24,
+                emissiveIntensity: 0.25
+            });
+            emissiveMaterials.push(lampMat);
+
+            [[-8.5, -1.5], [8.5, -1.5], [-8.5, 10.5], [8.5, 10.5]].forEach(lp => {
+                const post = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.1, 0.16, 3.2, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.5 })
+                );
+                post.position.set(lp[0], 2.1, lp[1]);
+                post.castShadow = true;
+                scene.add(post);
+
+                const globe = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), lampMat);
+                globe.position.set(lp[0], 3.8, lp[1]);
+                scene.add(globe);
+            });
+
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+            const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2f6f31, roughness: 0.8 });
+            const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x3f8f3f, roughness: 0.7 });
+
+            function createShadeTree(x, z, scale = 1) {
+                const g = new THREE.Group();
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * scale, 0.34 * scale, 2.6 * scale, 8), trunkMat);
+                trunk.position.y = 1.3 * scale;
+                trunk.castShadow = true;
+                g.add(trunk);
+
+                const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.75 * scale, 1), foliageMat);
+                crown.position.y = 3.3 * scale;
+                crown.castShadow = true;
+                g.add(crown);
+
+                g.position.set(x, 0, z);
+                scene.add(g);
+            }
+
+            function createPalmTree(x, z, scale = 1) {
+                const g = new THREE.Group();
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * scale, 0.26 * scale, 5.2 * scale, 8), trunkMat);
+                trunk.position.y = 2.6 * scale;
+                trunk.castShadow = true;
+                g.add(trunk);
+
+                for (let i = 0; i < 6; i++) {
+                    const frond = new THREE.Mesh(new THREE.ConeGeometry(0.45 * scale, 2.2 * scale, 5), palmLeafMat);
+                    frond.position.y = 5.1 * scale;
+                    frond.rotation.z = Math.PI / 3;
+                    frond.rotation.y = (i * Math.PI) / 3;
+                    frond.castShadow = true;
+                    g.add(frond);
+                }
+                g.position.set(x, 0, z);
+                scene.add(g);
+            }
+
+            createShadeTree(-23, -14, 1.3);
+            createShadeTree(23, -14, 1.3);
+            createShadeTree(-23, 12, 1.2);
+            createShadeTree(23, 12, 1.2);
+            createPalmTree(-8.8, 15.0, 1.05);
+            createPalmTree(8.8, 15.0, 1.05);
+            createPalmTree(-23, 21, 1.15);
+            createPalmTree(23, 21, 1.15);
+        }
+
+        function updateFountainAnimation(dt, elapsed) {
+            if (fountainDroplets) {
+                const posAttr = fountainDroplets.geometry.getAttribute('position');
+                const arr = posAttr.array;
+                const count = dropletAges.length;
+
+                for (let i = 0; i < count; i++) {
+                    dropletAges[i] += dt;
+                    const age = dropletAges[i];
+                    const vel = dropletVelocities[i];
+                    const g = vel.gravity;
+
+                    const x = vel.vx * age;
+                    const y = 1.02 + vel.vy * age - 0.5 * g * age * age;
+                    const z = vel.vz * age;
+
+                    const radialDist = Math.hypot(x, z);
+                    if (y <= 0.42 || radialDist > 1.46 || age > 0.95) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const spreadSpeed = 0.42 + Math.random() * 0.75;
+                        const upwardSpeed = 1.55 + Math.random() * 1.05;
+                        dropletAges[i] = 0;
+                        dropletVelocities[i] = {
+                            vx: Math.cos(angle) * spreadSpeed,
+                            vy: upwardSpeed,
+                            vz: Math.sin(angle) * spreadSpeed,
+                            gravity: 5.8
+                        };
+                        arr[i * 3] = Math.cos(angle) * 0.08;
+                        arr[i * 3 + 1] = 1.02;
+                        arr[i * 3 + 2] = Math.sin(angle) * 0.08;
+                    } else {
+                        arr[i * 3] = x;
+                        arr[i * 3 + 1] = y;
+                        arr[i * 3 + 2] = z;
+                    }
+                }
+                posAttr.needsUpdate = true;
+            }
+
+            if (fountainJetStream) {
+                const pulse = 1 + Math.sin(elapsed * 12) * 0.07;
+                fountainJetStream.scale.set(pulse, 1 + Math.cos(elapsed * 9) * 0.04, pulse);
+            }
+
+            fountainRipples.forEach(ripple => {
+                const cycle = (elapsed * 0.65 + ripple.userData.phase) % 1;
+                const scaleVal = 0.7 + cycle * 4.2;
+                ripple.scale.set(scaleVal, scaleVal, 1);
+                ripple.material.opacity = (1 - cycle) * 0.5;
+            });
+        }
+
+        // ==========================================
+        // 9. FLOATING ANNOTATIONS & UI CONTROLS
+        // ==========================================
+        function createAnnotationElements() {
+            const layer = document.getElementById('labels-layer');
+            annotations.forEach(item => {
+                const pin = document.createElement('div');
+                pin.id = item.id;
+                pin.className = 'annotation-pin';
+                pin.innerHTML = `
+                    <div class="annotation-badge ${item.color}">
+                        <div>
+                            <div class="leading-tight">${item.title}</div>
+                            <div class="text-[10px] opacity-90 font-normal">${item.subtitle}</div>
+                        </div>
+                    </div>
+                    <div class="annotation-stem"></div>
+                    <div class="annotation-dot"></div>
+                `;
+                layer.appendChild(pin);
+            });
+        }
+
+        function updateAnnotations() {
+            const layer = document.getElementById('labels-layer');
+            if (!showLabels) {
+                layer.style.display = 'none';
+                return;
+            }
+            layer.style.display = 'block';
+
+            annotations.forEach(item => {
+                const el = document.getElementById(item.id);
+                if (!el) return;
+
+                const pos = item.position.clone();
+                pos.project(camera);
+
+                if (pos.z > 1) {
+                    el.style.opacity = '0';
+                    return;
+                }
+
+                const x = (pos.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-(pos.y * 0.5) + 0.5) * window.innerHeight;
+
+                el.style.opacity = '1';
+                el.style.left = `${x}px`;
+                el.style.top = `${y}px`;
+            });
+        }
+
+        window.setCameraPreset = function(preset) {
+            isTransitioningCamera = true;
+
+            document.querySelectorAll('.cam-btn').forEach(btn => {
+                btn.classList.remove('bg-emerald-500', 'text-slate-950', 'shadow-md');
+                btn.classList.add('text-emerald-100', 'hover:bg-white/10');
+            });
+            const activeBtn = document.getElementById(`cam-${preset}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-emerald-100', 'hover:bg-white/10');
+                activeBtn.classList.add('bg-emerald-500', 'text-slate-950', 'shadow-md');
+            }
+
+            switch (preset) {
+                case 'overview':
+                    targetCamPos.set(48, 32, 60);
+                    targetLookAt.set(0, 4, 6);
+                    break;
+                case 'gate':
+                    targetCamPos.set(0, 8.8, 46.5);
+                    targetLookAt.set(0, 8.2, 25);
+                    break;
+                case 'facade':
+                    targetCamPos.set(0, 9.5, 21.5);
+                    targetLookAt.set(0, 7.5, -8);
+                    break;
+                case 'top':
+                    targetCamPos.set(0, 78, 8);
+                    targetLookAt.set(0, 0, 6);
+                    break;
+            }
+        };
+
+        window.toggleDayMaghrib = function() {
+            isMaghrib = !isMaghrib;
+            const icon = document.getElementById('theme-icon');
+            const text = document.getElementById('theme-text');
+
+            if (isMaghrib) {
+                icon.textContent = '🌙';
+                text.textContent = 'Maghrib Mode';
+                scene.background = new THREE.Color(0x161b33);
+                scene.fog.color = new THREE.Color(0x161b33);
+                sunLight.intensity = 0.25;
+                sunLight.color.setHex(0xf97316);
+                hemiLight.intensity = 0.28;
+                fillLight.intensity = 0.18;
+
+                maghribPointLights.forEach(pt => pt.intensity = 1.75);
+                emissiveMaterials.forEach(mat => mat.emissiveIntensity = 1.2);
+            } else {
+                icon.textContent = '☀️';
+                text.textContent = 'Day Mode';
+                scene.background = new THREE.Color(0xcce7f8);
+                scene.fog.color = new THREE.Color(0xcce7f8);
+                sunLight.intensity = 1.38;
+                sunLight.color.setHex(0xfff6e5);
+                hemiLight.intensity = 0.72;
+                fillLight.intensity = 0.35;
+
+                maghribPointLights.forEach(pt => pt.intensity = 0);
+                emissiveMaterials.forEach(mat => mat.emissiveIntensity = 0.12);
+            }
+        };
+
+        window.toggleLabels = function() {
+            showLabels = !showLabels;
+            document.getElementById('labels-text').textContent = showLabels ? 'Labels: ON' : 'Labels: OFF';
+            updateAnnotations();
+        };
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(fountainClock.getDelta(), 0.05);
+            const elapsed = fountainClock.elapsedTime;
+            updateFountainAnimation(dt, elapsed);
+
+            if (isTransitioningCamera) {
+                camera.position.lerp(targetCamPos, 0.06);
+                controls.target.lerp(targetLookAt, 0.06);
+                if (camera.position.distanceTo(targetCamPos) < 0.15 && controls.target.distanceTo(targetLookAt) < 0.15) {
+                    isTransitioningCamera = false;
+                }
+            }
+
+            controls.update();
+            updateAnnotations();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function() {
+            init();
+            buildInteriorFurnishings();
+        };
+    </script>
+
+</body></html>
