@@ -44,10 +44,10 @@ An interactive **3D architectural visualization** of **Ta'lemuddin Cadet Madrash
 ## 📁 Project Structure
 
 ```
-├── index.html                        # Main HTML, CSS, and complete Three.js 3D application
-├── Screenshot 2026-12-19 213925.jpg  # Day Mode preview screenshot
-├── Screenshot 2026-12-19 213903.jpg  # Maghrib Mode preview screenshot
-└── README.md                         # Project documentation
+├── index.html                     # Main HTML, CSS, and complete Three.js 3D application
+├── day_mode.png                   # Day Mode preview screenshot
+├── maghrib_mode.png               # Maghrib Mode preview screenshot
+└── README.md                      # Project documentation
 ```
 
 ## 👨‍💻 Author
